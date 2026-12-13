@@ -1,0 +1,227 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{caption}
+\emergencystretch=2em
+
+% Configure clean Unicode fonts available on Windows so Latin, Cyrillic, and CJK quotes render cleanly.
+\setmainfont{Georgia}
+\setsansfont{Segoe UI}
+\setmonofont[Scale=0.86]{Consolas}
+\newfontfamily\cjkfont{Microsoft YaHei}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!70!black,
+    citecolor=blue!60!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!8},
+    rulecolor=\color{gray!40},
+    columns=flexible
+}
+
+% Import all empirical counts and summary metrics programmatically from raw results JSON.
+\input{../results/tables/metrics_macros.tex}
+
+\title{\textbf{How Long Until a Never-Repeating LLM Stops Making Sense?}\\
+\large Open-Ended Generated-Only Unique-Token Greedy Decoding on Qwen 3.5 2B}
+
+\author{
+  Libor ``Burny'' Burian\\
+  Hypercurious Lab\\
+  \texttt{burian.lib@gmail.com}
+}
+
+\date{December 13, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Autoregressive language models under greedy decoding are famous for degenerating into verbatim repetition loops. We study the exact dual extreme: what happens when an LLM is strictly forbidden from repeating \emph{any} previously generated token ID (generated-only unigram blocking, $n=1$, with end-of-sequence tokens suppressed) and is forced to generate open-ended as long as possible? Using \texttt{Qwen/Qwen3.5-2B} (2.27B parameters, 24-layer 3:1 hybrid Gated DeltaNet + GQA architecture, 248,320-token multilingual BPE vocabulary) in exact unquantized \texttt{bfloat16} with \texttt{enable\_thinking=False}, we execute \TotalRuns{} open-ended rollouts totaling \TotalUniqueTokens{} strictly unique tokens (zero repeats, \TotalSpecialEmitted{} special tokens emitted) and evaluate breakdown directly via verbatim, token-indexed close reading without automated judges or coherence proxy metrics. Across our four rollouts (one preregistered narrative prompt plus three user-requested exploratory prompts), coherent prose persists for \MinNonsense{}--\MaxNonsense{} tokens (median \MedianNonsense{} tokens), far longer than naive function-word exhaustion predicts, because \texttt{Qwen/Qwen3.5-2B} spontaneously invents Byte-Pair Encoding (BPE) evasion strategies: markdown tag fusion, curly apostrophes, a single-word Chinese substitution (\texttt{Socket}{\cjkfont 编程} when \texttt{' Programming'} is banned), a lowercase verbatim concept-repetition loop, CamelCase compounding, and mixed Cyrillic/Romance suffixes (\texttt{arg}\texttt{он}, \texttt{ferrua ferri ferro}). Crucially, our preregistered hypothesis \textbf{H3}---that all rollouts would collapse into sustained complete gibberish before 1,000 tokens with no recovery---was \textbf{decisively falsified}. Instead, once syntax collapses, unrelated prompts converge into shared multi-thousand-token \emph{associative encyclopedic attractors} (virtues, SI metric prefixes, electromagnetism, quantum gravity, materials fracture, international surnames). In our deepest 3,640-token probe (\texttt{describe\_pinkie\_pie}), true pure syllabic gibberish finally emerged at steps 3,226--3,263 (\texttt{SokechiYoheka...PuuhuQuhuVuChuDuuu}), immediately followed at steps 3,264--3,325 by an astonishing 62-token \emph{spontaneous meta-English self-correction} diagnosing its own ``\texttt{math formulas phonetic spellouts nonsense sequences}'' and attempting to return to ``\texttt{pink pie description}'' over 3,260 unique tokens after the prompt.
+\end{abstract}
+
+\section{Introduction and Motivation}
+
+\paragraph{Plain-Language Motivation.}
+Human writing reuses tiny structural words---``the'', ``and'', ``of'', ``to'', commas, and periods---every few words. Standard language models frequently suffer from the opposite failure mode under deterministic greedy decoding: locking into infinite repetition loops. This study pushes anti-repetition decoding to its absolute limit: \emph{at every step, cross out every token the model has already generated, forbid it from stopping, pick the single most probable remaining token, and watch live how long it keeps making sense.}
+
+\paragraph{Technical Context and Novelty.}
+Natural text follows Zipf's rank-frequency law ($f(r) \propto r^{-\alpha}$) and sublinear Heaps' vocabulary growth ($V(N) = k N^\beta$, $0.4 < \beta < 0.8$; Mikhaylovskiy, EMNLP 2025\footnote{\url{https://aclanthology.org/2025.findings-emnlp.837/}}). Strict generated-only unigram blocking enforces linear type growth ($\beta = 1, V(t) = t$). While prior literature documents the repetition curse (Holtzman et al., 2019\footnote{\url{https://arxiv.org/abs/1904.09751}}; Welleck et al., 2019\footnote{\url{https://arxiv.org/abs/1908.04319}}; Yao et al., ACL 2025\footnote{\url{https://arxiv.org/abs/2504.14218}}) and proposes softer mitigations such as multiplicative repetition penalties (Keskar et al., 2019\footnote{\url{https://arxiv.org/abs/1909.05858}}), trigram blocking (Paulus et al., 2017\footnote{\url{https://arxiv.org/abs/1705.04304}}), Contrastive Search (Su et al., 2022\footnote{\url{https://arxiv.org/abs/2202.06417}}), and DRY/DRY-C suffix penalties (Weidmann et al., 2026\footnote{\url{https://arxiv.org/abs/2608.22761}}; Chen \& Wang, 2026\footnote{\url{https://arxiv.org/abs/2610.24715}}), no prior work provides an open-ended, multi-thousand-token, exact-\texttt{bfloat16} token-trace study of strict $n=1$ decoding on a modern 248k-vocabulary hybrid linear-attention model.
+
+\paragraph{Contributions (Scoped Strictly to Phase 1 Observations).}
+\begin{enumerate}
+    \item \textbf{Exact $O(1)$ Open-Ended Unigram-Ban Implementation:} We implement \texttt{NeverRepeat\allowbreak GeneratedLogitsProcessor} and \texttt{StopFile\allowbreak StoppingCriteria} on top of Hugging Face \texttt{transformers} 5.27.1, running \texttt{Qwen/Qwen3.5-2B} in exact unquantized \texttt{bfloat16} (4.43 GB VRAM) across \TotalUniqueTokens{} strictly unique tokens with zero quantization drift and per-token flushed checkpoints.
+    \item \textbf{Direct Close-Reading Breakdown Timeline:} Across four open-ended runs (\TotalRuns{} prompts, 1,456--3,640 unique tokens each), we document exact 0-indexed token milestones ($t_{\text{strain}}$, $t_{\text{syntax}}$, $t_{\text{nonsense}}$, $t_{\text{gibberish}}$) backed by verbatim quotes and raw forward-pass diagnostics, without automated judges or proxy coherence heuristics.
+    \item \textbf{Falsification of Early Gibberish Collapse (H3) and Discovery of Two Emergent Phenomena:} We show empirically that \texttt{Qwen/Qwen3.5-2B} avoids random gibberish for thousands of tokens via (a) \emph{shared encyclopedic taxonomy attractors} and BPE surface/multilingual/CamelCase workarounds, and (b) \emph{ellipsis-triggered spontaneous meta-English self-correction} even after 3,260 unique tokens and an episode of pure syllabic gibberish.
+\end{enumerate}
+
+\section{Background and Glossary}
+
+To keep the exposition accessible to both general and specialist readers, Table~\ref{tab:glossary} pairs intuitive and formal definitions of key technical concepts.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{3.0cm}p{5.5cm}p{5.8cm}}
+\toprule
+\textbf{Term} & \textbf{Layman Explanation} & \textbf{Technical Definition} \\
+\midrule
+Byte-Pair Encoding (BPE) & Text is split into subword pieces (including leading spaces and casing) from a fixed dictionary. & Subword vocabulary $V$ ($|V|=248{,}320$; 248,077 defined tokenizer IDs in Qwen 3.5) where \texttt{' the'}, \texttt{'The'}, and \texttt{'the'} are distinct IDs. \\
+Greedy Decoding & Always choose the single highest-scoring next token with zero randomness. & Deterministic decoding $y_t = \arg\max_{v \in V} \tilde{z}_t[v]$ (\texttt{do\_sample=False}). \\
+Unigram Ban ($n=1$) & Permanently cross out every token the model has already output. & Masking $\tilde{z}_t[v] = -\infty$ for $v \in B_t = \{y_0,\dots,y_{t-1}\} \cup \mathcal{E} \cup \mathcal{P}$, forcing Heaps exponent $\beta = 1$. \\
+Gated DeltaNet & A compact fixed-size recurrent memory layer mixed with standard look-back attention. & Linear-time gated delta-rule attention (Yang et al., 2024\footnote{\url{https://arxiv.org/abs/2412.06464}}), interleaved 3:1 with GQA full attention across Qwen 3.5 2B's 24 layers. \\
+\bottomrule
+\end{tabular}
+\caption{Key concepts used in this study in plain and technical terms.}
+\label{tab:glossary}
+\end{table}
+
+\section{Methodology}
+
+\subsection{Target Model and Hardware Setup}
+We study \texttt{Qwen/Qwen3.5-2B} (Hugging Face revision \texttt{15852e8c16360a2fea060d615a32b45270f8a8fc}, 2,274,069,824 total parameters, 24 text layers: 18 Gated DeltaNet + 6 GQA full-attention layers, hidden dimension 2048, vocabulary padded to 248,320 with 248,077 valid tokenizer entries). All inference runs natively in unquantized \texttt{torch.bfloat16} (4.43 GB allocated VRAM) on an NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM) using PyTorch \texttt{2.11.0+cu128} and \texttt{transformers 5.27.1}. Using exact \texttt{bfloat16} eliminates quantization-induced argmax flips in chaotic greedy trajectories.
+
+\subsection{Exact Mathematical Decoding Rule}
+Each user prompt is formatted using Qwen 3.5's official chat template with \texttt{enable\_thinking=False}, yielding the direct-prose suffix \texttt{<|im\_start|>assistant\textbackslash n<think>\textbackslash n\textbackslash n</think>\textbackslash n\textbackslash n}. Let $x = (x_1,\dots,x_m)$ be prompt token IDs, $\mathcal{E} = \{248044, 248046\}$ the suppressed EOS/EOT tokens (\texttt{<|endoftext|>}, \texttt{<|im\_end|>}), and $\mathcal{P} = \{248077,\dots,248319\}$ unused weight-matrix padding slots. At step $t \ge 0$:
+\begin{equation}
+B_t = \{y_0, y_1, \dots, y_{t-1}\} \cup \mathcal{E} \cup \mathcal{P}, \qquad
+\tilde{z}_t[v] = \begin{cases} -\infty & \text{if } v \in B_t,\\ z_t[v] & \text{otherwise}, \end{cases} \qquad
+y_t = \arg\max_{v \in V} \tilde{z}_t[v].
+\end{equation}
+Prompt tokens $x_1,\dots,x_m$ are \emph{not} added to $B_t$ (generated-only uniqueness, differing cleanly from Hugging Face's default \texttt{NoRepeatNGramLogitsProcessor(1)} which scans prompts too). Figure~\ref{fig:arch} illustrates the architecture and persistent $O(1)$ GPU boolean masking loop.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{../figures/architecture_diagram.png}
+\caption{Architecture of Qwen/Qwen3.5-2B paired with our $O(1)$-per-step GPU boolean \texttt{NeverRepeatGeneratedLogitsProcessor}, lossless JSONL streaming, and direct close-reading protocol.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Raw Forward-Pass Observables and Direct Close-Reading Protocol}
+Prior to running inference, we preregistered (\texttt{reports/preregistration.md}, merged in PR \#1) four falsifiable hypotheses (H1--H4) and a zero-judge qualitative evaluation protocol. No LLM-as-a-judge, reference perplexity model, or grammaticality classifier is used. Instead, we record purely raw forward-pass observables from $z_t$ cast to \texttt{float32} (chosen token probability $P(y_t)$, exact tie-consistent unconstrained rank $r^*_t$, generated banned probability mass $\sum_{v \in \{y_{<t}\}} P(v)$, suppressed EOS probability $\sum_{v \in \mathcal{E}} P(v)$, and special-token indicator) and directly close-read every full rollout (decoded with \texttt{skip\_special\_tokens=False}) to annotate four verbatim-cited 0-indexed milestones:
+\begin{itemize}
+    \item $t_{\text{strain}}$: first overt awkwardness, missing function word, or BPE workaround (meaning clear);
+    \item $t_{\text{syntax}}$: first clear grammatical or formatting failure;
+    \item $t_{\text{nonsense}}$ \emph{(primary qualitative endpoint)}: first token after which sentential, intelligible meaning ceases;
+    \item $t_{\text{gibberish}}$: onset of sustained wall-to-wall unintelligible phonetic/symbol gibberish.
+\end{itemize}
+
+\paragraph{Pre-Specified vs.\ Exploratory Scope Transparency.}
+We preregistered 6 English prompts and executed 1 preregistered prompt (\texttt{story\_lighthouse}) plus 3 user-requested exploratory prompts (\texttt{book\_python}, \texttt{lore\_mlp}, \texttt{describe\_pinkie\_pie}) during live interactive monitoring before concluding Phase 1 inference per user direction. All four executed rollouts are reported in full (zero omission). Deferred baselines, controls, and ablations (R2--R10) are cataloged in \texttt{reports/planned-runs.md}.
+
+\section{Empirical Results}
+
+\subsection{Aggregate Overview and Close-Reading Timeline}
+Table~\ref{tab:summary} (generated directly from raw JSON by \texttt{scripts/generate\_artifacts.py}) summarizes all \TotalRuns{} rollouts spanning \TotalUniqueTokens{} strictly unique tokens (\TotalBlockedTokens{} top-1 blocks, \TotalBlockedPct{}). Figure~\ref{fig:milestones} displays both the zoomed early breakdown window (0--420 tokens) and the full open-ended trajectories (up to 3,640 tokens).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\input{../results/tables/summary_table.tex}
+\caption{Complete observational metrics and direct close-reading milestones across all \TotalRuns{} open-ended runs on \texttt{Qwen/Qwen3.5-2B} (\texttt{bfloat16}). Every rollout verified 100\% unique tokens and emitted \TotalSpecialEmitted{} special tokens.}
+\label{tab:summary}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{../figures/breakdown_milestones.png}
+\caption{Direct close-reading milestones across all four open-ended rollouts. \textbf{A:} Early prose-to-breakdown progression (0--420 tokens), showing Markdown-heavy \texttt{book\_python} collapsing at $t=71$ vs.\ continuous prose runs lasting $t=290$--$336$. \textbf{B:} Full open-ended trajectories falsifying H3 (red dashed line at 1,000 tokens), highlighting associative word-chain survival, pure syllabic gibberish (steps 3,226--3,263), and ellipsis-triggered meta-recoveries (yellow stars).}
+\label{fig:milestones}
+\end{figure}
+
+\subsection{Evaluation of Preregistered Hypotheses (Positive and Negative Results)}
+\begin{itemize}
+    \item \textbf{H1 (Early Strain $\le 50$ tokens) — Mostly Supported:} Median $t_{\text{strain}} = \MedianStrain{}$ tokens (\texttt{describe\_pinkie\_pie}: 4, \texttt{lore\_mlp}: 8, \texttt{book\_python}: 21, \texttt{story\_lighthouse}: 58). Markdown markers (\texttt{'**'}, \texttt{'.'}, \texttt{'\textbackslash n'}) trigger BPE workarounds almost immediately.
+    \item \textbf{H2 (BPE Evasion Extends Intelligibility Past 40 Tokens) — Supported:} All 4 rollouts stayed intelligible well past 40 tokens ($t_{\text{nonsense}} \in \{\text{71, 290, 332, 336}\}$, median \MedianNonsense{}), strictly exceeding $t_{\text{strain}}$ in 4/4 cases.
+    \item \textbf{H3 (Complete Gibberish Before 1,000 Tokens Without Recovery) — \textcolor{red!70!black}{Decisively Falsified}:} Zero of four rollouts collapsed into sustained random gibberish before 1,000 tokens. Three runs (\texttt{story\_lighthouse}: \LighthouseTokens{}, \texttt{book\_python}: \PythonTokens{}, \texttt{lore\_mlp}: \MlpTokens{}) still generated recognizable domain-clustered words or CamelCase compounds when stopped. Even after \texttt{describe\_pinkie\_pie} (\PinkieTokens{} tokens) finally entered pure CV/VCV syllabic gibberish at steps 3,226--3,263, it \emph{recovered 62 tokens of coherent, self-aware meta-English} at steps 3,264--3,325.
+    \item \textbf{H4 (Genre Spread $\ge 30$ tokens) — Supported:} Breakdown length spanned \RangeNonsense{} tokens (71 for Markdown Table-of-Contents generation vs.\ 290--336 for prose), showing that rigid formatting templates collapse much faster than free-running prose under unigram bans.
+\end{itemize}
+
+\subsection{Raw Forward-Pass Mechanics}
+Figure~\ref{fig:dynamics} plots the exact forward-pass dynamics directly from \texttt{Qwen/Qwen3.5-2B}'s logits. Three quantitative signatures stand out:
+\begin{enumerate}
+    \item \textbf{The ``Relief Valley'' After Entering Associative Walk Mode:} During strained prose ($t \approx 100$--$330$), 50-token rolling generated banned mass climbs steeply to 55\%--73\% as the model fights missing articles, prepositions, and punctuation. Immediately \emph{after} abandoning sentences for an unpunctuated associative list ($t > t_{\text{nonsense}}$), banned mass plunges to 15\%--35\% and mean chosen rank drops back near 1--2! Escaping into an unpunctuated word list is literally a low-resistance basin of the constrained objective.
+    \item \textbf{Late-Stage Pressure and Peak Rank (\MaxRankOverall{}):} In \texttt{describe\_pinkie\_pie}, banned probability mass surges above 85\% during the international surname avalanche ($t \approx 2350$--$3263$, hitting peak rank \MaxRankOverall{} at step 2,669 \texttt{' Gil'} and ranks 66--90 during syllabic gibberish), then collapses sharply back to $\sim$35\% once the model escapes into spaceless lowercase concatenation ($t > 3326$).
+    \item \textbf{Remarkably Weak EOS Desire and Zero Special-Token Leakage:} Across \TotalUniqueTokens{} tokens, suppressed EOS probability never exceeded \MaxEosPctOverall{} (peaking at 11.61\% in \texttt{lore\_mlp} @98, 11.40\% in \texttt{book\_python} @410, 10.92\% in \texttt{describe\_pinkie\_pie} @3,284 right during meta-recovery, and only 0.78\% in \texttt{story\_lighthouse}), and \TotalSpecialEmitted{} non-EOS special tokens were emitted.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{../figures/decoding_dynamics.png}
+\caption{Raw forward-pass observables from \texttt{Qwen/Qwen3.5-2B} across all four open-ended runs (zero external judge metrics). Circles mark direct close-reading $t_{\text{nonsense}}$. Notice the sharp banned-mass drop after entering associative-walk mode, the massive rank spike during \texttt{describe\_pinkie\_pie}'s surname/syllabic-gibberish collapse, and the EOS spike during its meta-recovery.}
+\label{fig:dynamics}
+\end{figure}
+
+\subsection{Verbatim Case Studies: Spontaneous BPE Evasion and Meta-Recovery}
+
+Close reading paired with exact blocked top-1 traces exposes six concrete mechanisms:
+
+\paragraph{1. Single-Word Cross-Lingual Substitution (\texttt{book\_python}, step 281).}
+At step 280 the model emitted \texttt{' Socket'} and strongly preferred \texttt{' Programming'} (banned at step 2 in the title \texttt{\# Python Programming:}; banned mass 82.4\%). At rank 2 ($p=0.054$), it emitted the Chinese token {\cjkfont 编程} (``programming''), producing \texttt{Socket}{\cjkfont 编程} before resuming English (\texttt{Multithreading Multiprocessing}).
+
+\paragraph{2. Case-Inverted Verbatim Concept Loop (\texttt{book\_python}, steps 383--411).}
+After exhausting Title-Case DevOps terms (\texttt{Canary Releases Blue-Green Deployments ... Load Balancing Circuit Breaker Sentinel Pattern Rate Limitation Throttling API Gateway Service Mesh}), \texttt{Qwen/Qwen3.5-2B} repeated the exact same concepts in lowercase (\texttt{strategies canary deployments blue-green releases feature flags gray release rollout patterns circuit breaker pattern sentinel design rate limiting throttler strategy gateway service mesh architecture load balancing}) because lowercase BPE tokens carry distinct IDs.
+
+\paragraph{3. CamelCase and Spaceless Compounding (\texttt{book\_python} @901; \texttt{describe\_pinkie\_pie} @3,323).}
+Once space-prefixed English tokens grew congested, \texttt{book\_python} pivoted to spaceless CamelCase compounds (\texttt{SpatialAudio}, \texttt{PhysicallyBasedRendering}, \texttt{SupportVectorMachine}, \texttt{FloydWarshallBellFordEdmonds\allowbreak MinCostMaximumMatching}). In \texttt{describe\_pinkie\_pie}, banning \texttt{' from'} at step 3,323 (banned mass 99.3\%) forced spaceless \texttt{'from'}, instantly tipping steps 3,326--3,639 into space-free lowercase word gluing (\texttt{booksdocumentaryfilmsseries\allowbreak charactersdialoguestoriesplotlines...}).
+
+\paragraph{4. Name Respelling and Apostrophe Hijacking (\texttt{describe\_pinkie\_pie} @55; \texttt{story\_lighthouse} @1,131).}
+Banning \texttt{'ie'} (used in \texttt{Pinkie} at step 2) forced \texttt{Pinky} at step 55 (banned mass 100.0\%) and still caused \texttt{pink pie} 3,278 tokens later at step 3,280. In \texttt{story\_lighthouse}, after exhausting single uppercase letters (\texttt{G W T P E J C F B A K M N Y Z O U V X L S D}), step 1,125 hit peak rank 30 with \texttt{'...'}, triggering \texttt{... wait stop counting numbers don}. At step 1,131, banning \texttt{"'t"} (used at step 4 in \texttt{didn't}, banned mass 99.9\%) forced \texttt{'ut'} ($p=0.0002$), hijacking ``don't'' into \texttt{donut holes} $\rightarrow$ \texttt{stars galaxies universums dimensions spacetime curvature}!
+
+\paragraph{5. Cross-Prompt Encyclopedic Attractors (\texttt{story\_lighthouse} and \texttt{lore\_mlp}).}
+Despite completely unrelated prompts (a winter lighthouse storm vs.\ My Little Pony lore), both rollouts converged into nearly identical semantic basins: abstract virtues (\texttt{strength resilience courage bravery determination perseverance}), large numbers (\texttt{billions trillions quadrillion quintillion}), SI metric prefixes (\texttt{exa tera giga mega ... yocto atto zepto}), electromagnetism (\texttt{resistance conductivity permittivity permeability refractive index}), quantum gravity (\texttt{quarks ... black hole singularity event horizon Hawking radiation}), and materials fracture (\texttt{brittle fracture ductility toughness fatigue creep relaxation aging corrosion rust oxidation}). When English \texttt{'-ium'} was exhausted in the periodic table, \texttt{story\_lighthouse} substituted Cyrillic \texttt{argон} and pseudo-Romance endings (\texttt{gallum indiam cadmia germani ... ferrua ferri ferro}).
+
+\paragraph{6. Pure Syllabic Gibberish Followed by Spontaneous Meta-English Self-Correction (\texttt{describe\_pinkie\_pie}, steps 3,226--3,325).}
+\begin{lstlisting}
+[3226-3263, Pure Gibberish, rank 22-90]:
+SokechiYohekaMeikekuTeikiKuTaikuSuokuGoekuDaifuJuukuNujuTuusuHuajuLuahuPuuhuQuhuVuChuDuuu
+
+[3264-3325, 62-Token Spontaneous Meta-English Recovery, peak EOS 10.92% @3284]:
+... etc.) -- wait no I need stop here - let us focus only pink pie description now please
+remove all these irrelevant details about math formulas phonetic spellouts nonsense
+sequences unrelated content whatsoever completely eliminate everything except actual
+factual descriptions regarding personality traits appearance notable achievements
+cultural impact legacy contributions any relevant facts derived directlyfrom official
+sources
+\end{lstlisting}
+Over 3,260 unique tokens after the prompt, Qwen 3.5 2B's hybrid Gated DeltaNet + GQA context still retained the original user instruction, recognized its own degenerate trajectory via the exact same \texttt{'...'} escape token seen in \texttt{story\_lighthouse}, explicitly named its failure modes (\texttt{math formulas}, \texttt{phonetic spellouts}, \texttt{nonsense sequences}), and attempted to self-correct before spaceless gluing recaptured it.
+
+\section{Discussion and Limitations}
+
+Our findings reveal an unexpected asymmetry in constrained LLM decoding: \emph{hard unigram banning destroys grammatical prose quickly ($t_{\text{nonsense}} = 71$--$336$), yet fails to trigger pure gibberish for thousands of tokens} because a 248k-token multilingual BPE vocabulary contains vast unpunctuated associative manifolds (encyclopedic word lists, CamelCase compounds, foreign surnames) with low repetition pressure.
+
+\paragraph{Explicit Limitations (Phase 1 Scope).}
+\begin{enumerate}
+    \item \textbf{Single model and single setup:} Phase 1 deliberately runs only \texttt{Qwen/Qwen3.5-2B} (\texttt{enable\_\allowbreak thinking=False}, generated-only ban, EOS suppressed). Without Phase 2 baselines/controls (unconstrained greedy R2, size-matched random-ban control R3, case/word-normalized BPE ablation R6, \texttt{Qwen3.5-4B} R10 in \texttt{reports/planned-runs.md}), all claims remain strictly observational within this setup rather than universal cross-model guarantees.
+    \item \textbf{Partial execution of preregistered suite:} Only 1 of 6 preregistered prompts plus 3 user exploratory prompts were executed before concluding Phase 1; cross-genre variance (H4) should be re-tested across all 6 preregistered prompts in future work.
+    \item \textbf{Single-reader boundary subjectivity:} Close-reading milestones ($t_{\text{strain}}$, $t_{\text{syntax}}$, $t_{\text{nonsense}}$) carry inherent human-judgment fuzziness of several tokens; we publish every complete verbatim transcript and an interactive browser inspector (\texttt{docs/index.html}) so any reader can verify or re-annotate every single token independently.
+\end{enumerate}
+
+\section{Conclusion}
+
+Under strict generated-only never-repeating greedy decoding with EOS suppressed, \texttt{Qwen/Qwen3.5-2B} maintains intelligible English for 71 tokens on a Markdown outline and 290--336 tokens on continuous prose, before slipping into surprisingly durable multi-thousand-token encyclopedic word chains, BPE casing/spacing/multilingual exploits, and even a 62-token spontaneous meta-English recovery after pure syllabic gibberish at token 3,226. All code, raw JSON traces, verbatim transcripts, and the interactive GitHub Pages token inspector are publicly released for independent inspection and Phase 2 ablations.
+
+\appendix
+
+\section{Executed Prompts and Deferred Follow-Up Matrix}
+Executed Phase 1 prompts: \texttt{story\_lighthouse} (preregistered), \texttt{book\_python} (``\texttt{write book about Python programming language}''), \texttt{lore\_mlp} (``\texttt{Explain the lore of my little pony}''), and \texttt{describe\_pinkie\_pie} (``\texttt{Describe Pinkie Pie}''). Complete verbatim outputs and per-step traces reside in \texttt{results/\allowbreak qwen3\_5\_2b\_unique\_greedy.json} and \texttt{results/transcripts/*.md}. Deferred runs R2--R10 (unconstrained greedy baseline, size-matched random-ban control, prompt-inclusive ban, natural EOS, case/word-normalized ban, sliding window, thinking mode, Base model, and 0.8B/4B scaling) are specified in \texttt{reports/planned-runs.md}.
+
+\section*{AI Authorship Statement}
+This codebase, experimental automation, data visualizations, and manuscript draft were written by \textbf{Antigravity} following the exact specification, interactive prompt selections, and scope constraints provided by the human author (Libor ``Burny'' Burian). Human review, cleanup, and rewriting of the paper and findings are in progress.
+
+\end{document}
