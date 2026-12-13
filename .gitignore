@@ -1,0 +1,30 @@
+# Python bytecode and build outputs
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Local virtual environment
+.venv/
+
+# Environment secrets and local overrides
+.env
+.env.local
+
+# Live stop flags and temporary TeX auxiliaries
+results/live/*.stop
+reports/*.aux
+reports/*.log
+reports/*.out
+reports/*.bbl
+reports/*.blg
+reports/*.toc
+reports/*.fls
+reports/*.fdb_latexmk
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.pytest_cache/

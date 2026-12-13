@@ -1,0 +1,46 @@
+[project]
+name = "never-repeating-llm"
+version = "0.1.0"
+description = "Empirical study of never-repeating greedy token decoding on Qwen 3.5 2B"
+readme = "README.md"
+authors = [
+    { name = "Libor Burian", email = "burian.lib@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "accelerate>=1.5.0",
+    "huggingface-hub>=1.0.0",
+    "matplotlib>=3.10.0",
+    "numpy>=2.2.0",
+    "pillow>=11.0.0",
+    "python-dotenv>=1.1.0",
+    "safetensors>=0.5.0",
+    "torch>=2.7.0",
+    "transformers>=5.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+never-repeating-llm = "never_repeating_llm.pipeline:main"
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
