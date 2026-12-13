@@ -22,11 +22,10 @@ from never_repeating_llm.model_loader import format_chat_prompt, resolve_suppres
 
 
 def test_locked_prompt_suite_integrity() -> None:
-    """Verify `configs/prompts.json` loads all 6 preregistered unique prompts."""
+    """Verify `configs/prompts.json` loads the 6 preregistered prompts plus exploratory additions."""
     prompts = load_prompts(Path("configs/prompts.json"))
-    assert len(prompts) == 6
     ids = [p.id for p in prompts]
-    assert ids == [
+    preregistered = [
         "story_lighthouse",
         "explain_gravity",
         "essay_cities",
@@ -34,6 +33,8 @@ def test_locked_prompt_suite_integrity() -> None:
         "history_printing",
         "dialogue_cafe",
     ]
+    assert ids[:6] == preregistered
+    assert len(ids) == len(set(ids))
     single = load_prompts(Path("configs/prompts.json"), prompt_id="explain_gravity")
     assert len(single) == 1 and single[0].id == "explain_gravity"
 

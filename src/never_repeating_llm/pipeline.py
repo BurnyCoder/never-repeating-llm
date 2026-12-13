@@ -45,6 +45,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Resume from an existing results/checkpoints/<prompt_id>.jsonl file if present.",
     )
     parser.add_argument(
+        "--skip-completed",
+        action="store_true",
+        help="Skip prompts that already have a finalized checkpoint in results/checkpoints/.",
+    )
+    parser.add_argument(
         "--prompts-path",
         type=Path,
         default=Path("configs/prompts.json"),
@@ -80,9 +85,15 @@ def run_pipeline(argv: Sequence[str] | None = None) -> list[dict[str, object]]:
     # Phase 4: Stream each target prompt live and persist flushed checkpoints.
     summaries: list[dict[str, object]] = []
     for prompt in target_prompts:
+        ckpt_path = cfg.checkpoints_dir / f"{prompt.id}.jsonl"
+        if args.skip_completed and ckpt_path.exists() and ckpt_path.stat().st_size > 0:
+            continue
         summary = run_single_prompt(cfg, bundle, prompt, resume=args.resume)
         summaries.append(summary)
         # Phase 5: Immediately consolidate JSON + verbatim transcripts after every prompt.
+        consolidate_results(cfg, all_prompts, bundle.tokenizer)
+
+    if not summaries:
         consolidate_results(cfg, all_prompts, bundle.tokenizer)
 
     return summaries

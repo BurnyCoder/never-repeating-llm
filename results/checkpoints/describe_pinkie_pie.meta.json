@@ -1,0 +1,24 @@
+{
+  "prompt_id": "describe_pinkie_pie",
+  "genre": "character_description_exploratory",
+  "title": "Describe Pinkie Pie (User Exploratory Prompt)",
+  "prompt": "Describe Pinkie Pie",
+  "formatted_prompt": "<|im_start|>user\nDescribe Pinkie Pie<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+  "prompt_token_count": 16,
+  "model_id": "Qwen/Qwen3.5-2B",
+  "dtype": "bfloat16",
+  "device_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "enable_thinking": false,
+  "vocab_size": 248320,
+  "valid_vocab_size": 248077,
+  "suppressed_eos_ids": [
+    248044,
+    248046
+  ],
+  "started_at_utc": "2026-12-13T16:33:01Z",
+  "log_file": "logs\\run_20261213_163301Z_describe_pinkie_pie.log",
+  "resumed_from_step": 0,
+  "stop_reason": "server_restart",
+  "finished_at_utc": "2026-12-13T16:40:40Z",
+  "elapsed_seconds": 459.0
+}
