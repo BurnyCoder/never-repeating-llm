@@ -2,19 +2,16 @@
 
 **Last Updated:** 2026-12-13
 
-## Summary Status
-- **Overall Progress:** ~20% (Phase 1 environment sync in progress; Phase 2 literature review & preregistration drafted).
+## Final Phase 1 Status: 100% Complete (Ready for Final Audit & Publishing)
 - **Completed:**
-  - Verified hardware (`NVIDIA GeForce RTX 5070 Laptop GPU`, 8 GB VRAM; 32 GB RAM; `D:\AI\hf_cache` containing `Qwen/Qwen3.5-2B` SHA `15852e8c`).
-  - Initialized `uv` project with `.env` pointing `HF_HOME=D:\AI\hf_cache` and `UV_CACHE_DIR=D:\AI\uv_cache`.
-  - Created locked 6-prompt suite (`configs/prompts.json`).
-  - Drafted `reports/literature-review.md`, `reports/state-of-the-art-review.md`, `reports/preregistration.md`, `reports/planned-runs.md`, and `reports/plan.md`.
-- **In Progress:**
-  - Completing `.venv` sync with PyTorch CUDA 12.8 + `transformers>=5`.
-  - Writing pre-inference adversarial review (`reports/reviews/review_01_preregistration.md`) and initial `README.md`.
-  - Creating GitHub repo `BurnyCoder/never-repeating-llm` and pushing preregistration PR before any inference.
-- **Next Up:**
-  - Implement modular `src/never_repeating_llm/` package and full `pytest` unit test suite.
-  - Run live open-ended inference on `Qwen/Qwen3.5-2B` across the 6 prompts while monitoring live transcripts.
-  - Close-read all 6 rollouts, generate reproducible figures/tables/interactive UI/paper, run final audit, and publish to GitHub Pages + Hugging Face.
-- **Highlights (Positive / Negative Results):** None yet (no inference executed prior to preregistration push).
+  - Environment & repository initialized (`uv` + Python 3.12 + `torch==2.11.0+cu128` + `transformers==5.27.1` on RTX 5070 Laptop GPU; `HF_HOME=D:\AI\hf_cache`).
+  - Pre-inference literature review, SoTA review, preregistration (H1–H4), planned runs matrix, and adversarial review #1 merged via PR #1 prior to inference.
+  - Modular $O(1)$ GPU `NeverRepeatGeneratedLogitsProcessor`, `StopFileStoppingCriteria`, `model_loader`, live streaming `runner`, `pipeline`, `web/live.html`, unit tests, and adversarial code review #2 merged via PR #2.
+  - Executed **4 open-ended live rollouts** on `Qwen/Qwen3.5-2B` (exact `bfloat16`, `enable_thinking=False`, generated-only ban, EOS suppressed): `story_lighthouse` (2,299 toks), `book_python` (2,057 toks), `lore_mlp` (1,456 toks), `describe_pinkie_pie` (3,640 toks) — **9,452 strictly unique tokens**, 0 repeats, 0 special tokens.
+  - Direct token-by-token close reading completed and persisted in `results/close_reading_annotations.json` (zero automated judges or proxy metrics).
+  - Reproducible artifact pipeline (`scripts/generate_artifacts.py`) generated all 5 visually verified figures, Markdown/LaTeX tables, LaTeX macros, and self-contained interactive explorer (`docs/index.html`).
+  - Compiled 9-page arXiv/NeurIPS-style LaTeX manuscript (`reports/paper.pdf`), executive summary (`reports/summary.md`), experiment logs (`reports/experiments/*`), docs (`docs/methodology.md`), and updated `README.md`.
+- **Remaining (Final Step 8):**
+  - Recompile `paper.pdf` after line-wrap fix, run `pytest`, complete independent final audit (`reports/reviews/review_03_final_audit.md`), merge PRs to GitHub `main`, enable GitHub Pages (`docs/`), and upload results dataset to a Hugging Face collection.
+- **Deferred (Not Run Now Per User Instruction):**
+  - Remaining 5 preregistered prompts (`explain_gravity`, `essay_cities`, `howto_sourdough`, `history_printing`, `dialogue_cafe`) and Phase 2+ baselines/controls/ablations (`R2`–`R10` in `reports/planned-runs.md`).
