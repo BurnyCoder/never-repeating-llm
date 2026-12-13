@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Never-Repeating LLM Stream Monitor</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --warn: #f59e0b; --danger: #ef4444; --ok: #22c55e;
+    }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid #334155; }
+    .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .val { font-size: 26px; font-weight: 700; margin-top: 6px; color: var(--accent); }
+    pre { white-space: pre-wrap; word-break: break-word; background: #020617; border-radius: 10px; padding: 16px; line-height: 1.55; border: 1px solid #334155; max-height: 55vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; }
+    th { color: var(--muted); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #0ea5e933; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <h1>Live Never-Repeating Token Stream <span id="status" class="pill">polling...</span></h1>
+  <p id="prompt-line" style="color: var(--muted);">Serve the project root via <code>python -m http.server 8765</code> and open <code>/web/live.html</code> during inference.</p>
+
+  <div class="grid">
+    <div class="card"><div class="label">Prompt ID</div><div class="val" id="pid">—</div></div>
+    <div class="card"><div class="label">Unique Tokens</div><div class="val" id="toks">0</div></div>
+    <div class="card"><div class="label">Speed (tok/s)</div><div class="val" id="tps">0.0</div></div>
+    <div class="card"><div class="label">Top-1 Blocked</div><div class="val" id="blk">0</div></div>
+    <div class="card"><div class="label">Special Tokens</div><div class="val" id="spc">0</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom: 18px;">
+    <div class="label">Live Verbatim Generated Output</div>
+    <pre id="output">(waiting for results/live_status.json...)</pre>
+  </div>
+
+  <div class="card">
+    <div class="label">Latest 20 Steps (Raw Forward-Pass Observables)</div>
+    <table>
+      <thead><tr><th>Step</th><th>Chosen</th><th>Wanted Top-1</th><th>Blocked</th><th>Rank</th><th>Prob</th><th>Gen Banned Mass</th><th>EOS Prob</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function poll() {
+      try {
+        const res = await fetch('../results/live_status.json?t=' + Date.now());
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById('status').textContent = d.status + ' · ' + d.updated_at_utc;
+        document.getElementById('pid').textContent = d.prompt_id || '—';
+        document.getElementById('toks').textContent = d.tokens_generated ?? 0;
+        document.getElementById('tps').textContent = (d.tokens_per_second ?? 0).toFixed(2);
+        document.getElementById('blk').textContent = d.top1_blocked_count ?? 0;
+        document.getElementById('spc').textContent = d.special_tokens_emitted ?? 0;
+        document.getElementById('prompt-line').textContent = (d.title || '') + ' — ' + (d.prompt || '');
+        const out = document.getElementById('output');
+        out.textContent = d.generated_text || '';
+        out.scrollTop = out.scrollHeight;
+        const rows = (d.recent_steps || []).slice(-20).reverse().map(r => `
+          <tr>
+            <td>${r.step}</td>
+            <td><code>${escapeHtml(r.token_repr)}</code></td>
+            <td><code>${escapeHtml(JSON.stringify(r.unconstrained_top1_text))}</code></td>
+            <td>${r.was_top1_banned ? 'YES' : 'no'}</td>
+            <td>${r.chosen_rank}</td>
+            <td>${Number(r.chosen_prob).toFixed(5)}</td>
+            <td>${Number(r.generated_banned_prob_mass).toFixed(4)}</td>
+            <td>${Number(r.eos_prob).toFixed(5)}</td>
+          </tr>
+        `).join('');
+        document.getElementById('rows').innerHTML = rows;
+      } catch (e) {}
+    }
+    function escapeHtml(s) {
+      return String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    }
+    setInterval(poll, 1000);
+    poll();
+  </script>
+</body>
+</html>
