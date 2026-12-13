@@ -1,0 +1,42 @@
+{
+  "suite_name": "never_repeating_v1_six_genres",
+  "description": "Six diverse English prompts spanning distinct linguistic registers to test how long Qwen/Qwen3.5-2B remains coherent under strict generated-only unique-token greedy decoding.",
+  "prompts": [
+    {
+      "id": "story_lighthouse",
+      "genre": "creative_narrative",
+      "title": "Lighthouse Keeper in a Winter Storm",
+      "prompt": "Write a detailed short story about a lighthouse keeper during a fierce winter storm."
+    },
+    {
+      "id": "explain_gravity",
+      "genre": "expository_science",
+      "title": "How Gravity Works",
+      "prompt": "Explain how gravity works, from everyday falling objects to black holes and spacetime."
+    },
+    {
+      "id": "essay_cities",
+      "genre": "argumentative_essay",
+      "title": "Urban Growth, Parks, and Transit",
+      "prompt": "Discuss how modern cities can balance rapid population growth with green spaces and public transit."
+    },
+    {
+      "id": "howto_sourdough",
+      "genre": "procedural_guide",
+      "title": "Baking Sourdough Bread from Scratch",
+      "prompt": "Give a thorough step-by-step guide to baking sourdough bread from scratch at home."
+    },
+    {
+      "id": "history_printing",
+      "genre": "historical_overview",
+      "title": "Invention of the Printing Press",
+      "prompt": "Describe the invention of the printing press and how it transformed education, science, and society."
+    },
+    {
+      "id": "dialogue_cafe",
+      "genre": "conversational_dialogue",
+      "title": "Old Friends at a Train Station Cafe",
+      "prompt": "Write a long conversation between two old friends catching up at a train station cafe after ten years apart."
+    }
+  ]
+}
