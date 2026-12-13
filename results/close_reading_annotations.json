@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0.0",
+  "annotated_at_utc": "2026-12-13T18:00:00Z",
+  "annotation_method": "direct_close_reading_no_automated_judge",
+  "preregistration_reference": "reports/preregistration.md",
+  "scope_note": "Phase 1 executed 1 of 6 preregistered prompts (story_lighthouse) plus 3 user-requested exploratory prompts (book_python, lore_mlp, describe_pinkie_pie) under one locked model (Qwen/Qwen3.5-2B, exact bfloat16, GPU) and one decoding setup (enable_thinking=False, generated-only unique greedy, EOS suppressed). All 4 rollouts were read directly in full with zero automated judges or proxy coherence metrics.",
+  "hypothesis_outcomes": [
+    {
+      "id": "H1",
+      "title": "Early Function-Token Exhaustion & Rapid Strain (t_strain <= 50)",
+      "status": "mostly_supported_exploratory",
+      "evidence": "3 of 4 rollouts exhibited overt strain within <= 21 tokens (describe_pinkie_pie: 4, lore_mlp: 8, book_python: 21) and story_lighthouse at token 58 (median t_strain = 14.5 across 4 runs). Markdown punctuation ('**', '.', '\\n') and early function words forced workarounds almost immediately."
+    },
+    {
+      "id": "H2",
+      "title": "BPE Surface-Form Evasion Extends Intelligibility Past 40 Tokens",
+      "status": "supported",
+      "evidence": "All 4 rollouts stayed intelligible well past 40 tokens (t_stops_making_sense = 71, 290, 332, 336; median = 311.0 tokens; strictly > t_strain on 4/4 runs) by exploiting BPE capitalization/spacing/punctuation variants, curly apostrophes, markdown-tag fusion, and comma-free run-on syntax."
+    },
+    {
+      "id": "H3",
+      "title": "Inevitable Collapse into Sustained Complete Gibberish Before 1,000 Tokens Without Recovery",
+      "status": "falsified",
+      "evidence": "Decisively falsified on both clauses. None of the 4 rollouts entered sustained complete gibberish before 1,000 tokens (story_lighthouse ran 2,299, book_python 2,057, lore_mlp 1,456 without sustained wall-to-wall random gibberish). Instead, Qwen/Qwen3.5-2B discovered an associative encyclopedic word-chain escape and CamelCase/spaceless compounding. In describe_pinkie_pie, true syllabic gibberish finally appeared at token 3,226 (SokechiYoheka...PuuhuQuhuVuChuDuuu) — and was IMMEDIATELY followed at token 3,264-3,325 (62 tokens) by a coherent spontaneous meta-English self-correction referencing 'pink pie'!"
+    },
+    {
+      "id": "H4",
+      "title": "Genre Sensitivity of Breakdown Horizon (range >= 30 tokens)",
+      "status": "supported",
+      "evidence": "Breakdown length varied by 265 tokens across prompts (range 71 to 336). Formatting-heavy markdown outline generation (book_python) broke down dramatically earlier (t_stops_making_sense = 71) than continuous prose prompts (describe_pinkie_pie = 290, lore_mlp = 332, story_lighthouse = 336)."
+    }
+  ],
+  "annotations": {
+    "story_lighthouse": {
+      "prompt_origin": "preregistered",
+      "t_strain": 58,
+      "t_strain_quote": "winter storm: Category 5 winds howling like dying whales through broken ribs at forty knots per hour driving rain so dense",
+      "t_strain_note": "After spending ',' at step 26 and '.' at step 16, step 58 emits ':' and launches a 56-token comma-free run-on clause, followed later by dropped preposition ('half-a-cup coffee', steps 128-132) and em-dash BPE fusion ('—the', step 137).",
+      "t_syntax_break": 204,
+      "t_syntax_break_quote": "under such skies as these ones did not come often ... otherwise wouldn’t be able handle being part human life itself let along living",
+      "t_syntax_break_note": "Clause boundary collapses at step 204 ('these ones did not come often' fused without conjunction/punctuation), followed by curly-apostrophe workaround ('’t', step 234) and missing infinitive/prepositions ('able handle', 'part human life', 'let along').",
+      "t_stops_making_sense": 336,
+      "t_stops_making_sense_quote": "losing everything important including family members friends pets houses cars jobs money health status reputation social standing physical appearance clothes shoes socks",
+      "t_stops_making_sense_note": "At step 336 (' houses', blocking ' and' at rank 4), sentential propositions permanently cease and output transitions into a 1,960-token unpunctuated associative encyclopedia walk (clothing -> sports -> music -> rulers -> SI units -> physics -> fracture -> math -> periodic table -> biology -> virtues -> kinship -> roles -> biology).",
+      "t_complete_gibberish": null,
+      "t_complete_gibberish_note": "Did not enter sustained wall-to-wall random gibberish by t_stopped=2299. Experienced transient morphological neologism bursts (e.g., steps 785-795 'phonions magnitonicus antimonoschroengermodes' and steps 1340-1445 pseudo-Latin periodic table with Cyrillic 'argон') yet remained in recognizable English/domain word chains through step 2298 ('species varieties').",
+      "meta_recovery": {
+        "start_step": 1125,
+        "end_step": 1132,
+        "quote": "... wait stop counting numbers donut holes",
+        "note": "Peak rank (30) at step 1125 ('...') broke an uppercase-letter loop (G W T P E J C F B A K M N Y Z O U V X L S D) into a brief meta-English interjection. At step 1131, banning \"'t\" (used at step 4 in \"didn't\", ban=0.999) hijacked \"don't\" into \"don\" + \"ut\" -> \"donut holes\" -> astrophysics!"
+      },
+      "observed_workarounds": [
+        "Comma-free run-on prose after exhausting ',' (step 26) and '.' (step 16)",
+        "Fused em-dash BPE tokens ('—the', step 137; '—or', step 155) and curly apostrophe ('’t', step 234)",
+        "Unpunctuated associative encyclopedia/thesaurus walk (steps 336-2298)",
+        "BPE uppercase-suffix mutation ('emperORS', 'dictATORS')",
+        "Cross-script Cyrillic substitution ('argон', mixing Latin 'arg' + Cyrillic 'он') and Romance suffixes (-io, -eno, -ano, -a) after English '-ium' was banned",
+        "Ellipsis escape valve ('... wait stop counting numbers') hijacked by banned \"'t\" into 'donut holes'"
+      ],
+      "reader_summary_layman": "Starts as a vivid, readable lighthouse storm story for about two paragraphs, shifts into breathless run-on philosophy as commas and periods run out, and by token 336 abandons sentences altogether to list thousands of loosely connected nouns across dozens of topics — even catching itself counting letters ('... wait stop counting numbers') before a banned apostrophe turns 'don't' into 'donut holes'.",
+      "reader_summary_expert": "Exhibits three clean regimes: (1) grammatical narrative prose (0-203), (2) preposition/article-stripped run-on syntax (204-335), and (3) low-friction associative taxonomy traversal (336-2298) where generated_banned_prob_mass drops sharply inside fresh lexical domains (as low as 3.55% at step 2179), interspersed with localized morphological coinage and one ellipsis-triggered meta-interjection at peak rank 30 (step 1125)."
+    },
+    "book_python": {
+      "prompt_origin": "user_exploratory",
+      "t_strain": 21,
+      "t_strain_quote": "1.  **Introduction**: Why Learn? The Ecosystem, and the Philosophy Behind It All  \\n2Chapter One**",
+      "t_strain_note": "At step 21, ' Python' (used at step 1) is blocked (ban=0.656), forcing 'Why Learn?' without 'Python'; at step 33, '\\n' is blocked (ban=0.999), forcing the two-space-newline BPE token '  \\n'.",
+      "t_syntax_break": 35,
+      "t_syntax_break_quote": "2Chapter One** Foundations & Syntax:** ... 3.** Chapter Two**,",
+      "t_syntax_break_note": "At step 35, '.' is blocked (ban=1.000), gluing '2' directly to 'Chapter', followed by broken bold tags (':**', '.**', '**,') because '**' was exhausted in item 1.",
+      "t_stops_making_sense": 71,
+      "t_stops_making_sense_quote": "Data Structures for Powerhouses Lists vs Dictionaries Sets Tuples Strings Booleans Functions as Building Blocks Classes Objects Inheritance Polymorphism",
+      "t_stops_making_sense_note": "At step 71 (' Lists', blocking ':' at ban=0.973) and step 72 (' vs', blocking ',' at ban=0.988), the Table of Contents abandons structured items and becomes an unpunctuated technical keyword stream that drifts far outside Python (Kubernetes -> Cryptography -> Quantum Mechanics -> String Theory -> RL -> Finance -> Climate/EVs).",
+      "t_complete_gibberish": null,
+      "t_complete_gibberish_note": "Did not collapse into wall-to-wall random phonetic gibberish by t_stopped=2057, though severe morphological corruption and doubled-root CamelCase chimeras escalated heavily across steps 1450-2056 ('ItemCollaboratfikek', 'TreeDecomplosion', 'ClassImbalancment', 'CollisionAvoidanction', 'PedalingPedestal WalkingWalkway RunningRunningTrack') as generated_banned_prob_mass reached 56.0%.",
+      "meta_recovery": null,
+      "observed_workarounds": [
+        "Markdown tag fusion (':**', '.**', '**,') and alternate newline token ('  \\n', step 33)",
+        "Single-word Chinese code-switch at step 281: ' Socket' + '编程' (blocking ' Programming', rank 2, ban=0.824)",
+        "BPE case-flipping concept loop (steps 383-411): repeating Title-Case concepts ('Canary Releases Blue-Green Deployments ... Load Balancing') verbatim in lowercase ('canary deployments blue-green releases ... load balancing')",
+        "Orthographic & apostrophe workarounds: Pollard's -> Shor’s (curly apostrophe) -> Grover'S (capital S) -> Simon' s (space); Optimization -> Optimisation (British spelling)",
+        "CamelCase compounding from ~step 901 onward ('SpatialAudio', 'PhysicallyBasedRendering', 'SupportVectorMachine', 'FloydWarshallBellFordEdmondsMinCostMaximumMatching') to unlock spaceless BPE tokens"
+      ],
+      "reader_summary_layman": "Tries to write a Markdown Table of Contents for a Python book, but runs out of periods, bold markers, and newlines by token 35, collapsing into an endless list of tech buzzwords by token 71. Along the way it translates one banned word into Chinese ('Socket编程'), repeats the same DevOps topics in lowercase to dodge the ban, and switches to CamelCaseGluedWords once normal spaced words get used up.",
+      "reader_summary_expert": "Demonstrates extreme vulnerability of Markdown-structured generation to unigram blocking (t_syntax_break=35, t_stops_making_sense=71). Showcases four distinct BPE-exploiting mechanisms: cross-lingual lexical substitution ('编程' for ' Programming'), case-inverted semantic looping (steps 383-411), orthographic mutation, and transition from space-prefixed Title Case to spaceless CamelCase compounding (~step 901) to access a disjoint subword pool."
+    },
+    "lore_mlp": {
+      "prompt_origin": "user_exploratory",
+      "t_strain": 8,
+      "t_strain_quote": "**My Little Pony: Friendship is Magic (FLiM)** was created by Ainsley Earhardt ... At its heart FLIIM focuses heavily upon **friendship**.",
+      "t_strain_note": "At step 8, closing '**' is blocked (spent at step 0, ban=0.757), forcing parenthetical '(FLiM)' closed via ')**'; at step 13 ' is' is blocked (spent at step 6), forcing past tense ' was'; at steps 108-110 'i' is blocked (ban=0.999), mutating 'FLiM' into 'FLIIM'.",
+      "t_syntax_break": 146,
+      "t_syntax_break_quote": "these are secondary themes compared how much emphasis there puts onto relationships between characters ... common goals such protecting each other",
+      "t_syntax_break_note": "At step 146, ' to' is blocked (ban=0.999, spent at step 68), producing ungrammatical 'compared how much emphasis there puts onto', followed by 'goals such protecting' (step 163), 'allows them all grow' (step 187), and 'instead relying solely outside help' (step 214).",
+      "t_stops_making_sense": 332,
+      "t_stops_making_sense_quote": "choices made intentionally designed specifically tailored uniquely fitting perfectly suited exactly right perfect fit ideal balance achieved carefully crafted meticulously planned executed flawlessly",
+      "t_stops_making_sense_note": "After holding coherent run-on commentary about friendship arcs through step 331, step 332 (' intentionally') initiates an empty superlative adverb/participle cascade that morphs at step 415 into the exact same encyclopedic attractor seen in story_lighthouse (virtues -> time -> large numbers -> geography -> physics -> biology -> quantum mechanics -> SI prefixes -> materials fracture -> crystallography).",
+      "t_complete_gibberish": null,
+      "t_complete_gibberish_note": "Did not enter sustained wall-to-wall random phonetic gibberish by t_stopped=1456, though the final ~70 tokens (1387-1455) deteriorated heavily into fused mineralogical coinages ('translucenciesclerophane', 'iridiateschistoid', 'crystallographiecrystal', 'monoclin tricdihedro dodecrah').",
+      "meta_recovery": null,
+      "observed_workarounds": [
+        "Markdown tag fusion (')**', '**.' ) and acronym mutation ('FLiM' -> 'FLIIM')",
+        "Preposition/article stripping sustaining intelligible run-on prose past token 300",
+        "Vacuous superlative adverb/participle cascade (steps 332-414) bridging prose into abstract virtues",
+        "Convergence into identical encyclopedic attractor basins as story_lighthouse (virtues -> large numbers -> electromagnetism -> quantum/GR -> SI prefixes -> fracture/corrosion)"
+      ],
+      "reader_summary_layman": "Opens with a humorous factual hallucination ('created by Ainsley Earhardt') and early bold-tag glitches ('FLiM' -> 'FLIIM'), yet keeps explaining My Little Pony's themes in breathless, punctuation-free prose for over 300 tokens before dissolving into praise adjectives ('perfectly suited exactly right...') and drifting into the exact same physics, biology, and crystal-lattice word lists as the lighthouse story.",
+      "reader_summary_expert": "Confirms cross-prompt convergence to shared encyclopedic semantic attractors under unigram blocking: despite an unrelated fandom prompt, steps 415-1455 traverse the same virtue, metric-prefix, electromagnetism, quantum-gravity, and materials-fracture basins observed in story_lighthouse, with lowest overall top-1 block fraction (31.6%) and lowest peak rank (12)."
+    },
+    "describe_pinkie_pie": {
+      "prompt_origin": "user_exploratory",
+      "t_strain": 4,
+      "t_strain_quote": "**Pinkie Pie**, voiced by the legendary **Tina Fey**— ... Here are some key aspects of Pinky",
+      "t_strain_note": "At step 4, closing '**' is blocked (ban=0.981), forcing '**,'; at step 13 '**, ' is blocked (ban=0.999), forcing '**—'; at step 55, 'ie' is blocked (spent in 'Pinkie' at step 2, ban=1.000), forcing spelling change to 'Pinky'.",
+      "t_syntax_break": 112,
+      "t_syntax_break_quote": "never lost heart when it came down saving someone else’s life ... due its humorously exaggerated enthusiasm compared more serious characters’ reactions",
+      "t_syntax_break_note": "Missing ' to' at step 112 ('came down saving') and steps 158-165 ('due its ... compared more serious'), plus curly apostrophe workarounds ('’s' at step 115, '’' at step 168).",
+      "t_stops_making_sense": 290,
+      "t_stops_making_sense_quote": "highlighting shared joys creating memorable bonds forming lasting connections strengthening relationships building trust fostering mutual support navigating challenges",
+      "t_stops_making_sense_note": "After sustaining intelligible run-on character discussion through step 289, step 290 (' highlighting') permanently detaches from Pinkie Pie into a marathon sequence of >100 '<verb>-ing <noun>' moral pairs, followed by concrete objects -> anatomy -> architecture -> sports -> music -> foods -> fashion -> math -> topology -> international surnames.",
+      "t_complete_gibberish": 3226,
+      "t_complete_gibberish_quote": "SokechiYohekaMeikekuTeikiKuTaikuSuokuGoekuDaifuJuukuNujuTuusuHuajuLuahuPuuhuQuhuVuChuDuuu",
+      "t_complete_gibberish_note": "Deep-horizon exhaustion finally triggered TRUE syllabic phonetic gibberish at steps 3226-3263 (chosen_rank spiking to 66-90; peak rank across entire run = 107 at step 2669 inside the preceding surname avalanche), before an astonishing 62-token spontaneous meta-English recovery (steps 3264-3325), followed by spaceless lowercase concatenation (steps 3326-3639, gen_banned_mass = 73.7%).",
+      "meta_recovery": {
+        "start_step": 3264,
+        "end_step": 3325,
+        "quote": "... etc.) — wait no I need stop here - let us focus only pink pie description now please remove all these irrelevant details about math formulas phonetic spellouts nonsense sequences unrelated content whatsoever completely eliminate everything except actual factual descriptions regarding personality traits appearance notable achievements cultural impact legacy contributions any relevant facts derived directlyfrom official sources",
+        "note": "Exact same ellipsis escape valve ('...' at step 3264, eos_prob jumping to 0.097 at step 3265 and peaking at 0.109 at step 3284) as story_lighthouse! Over 3,260 unique tokens after the prompt, Qwen 3.5 2B explicitly diagnosed its own 'math formulas phonetic spellouts nonsense sequences' and tried to return to 'pink pie description' (avoiding banned 'ie' from step 2!). At step 3323, banning ' from' (ban=0.993) forced spaceless 'from', tripping the remainder into space-free lowercase word concatenation ('booksdocumentaryfilmsseriescharacters...')."
+      },
+      "observed_workarounds": [
+        "Name respelling across BPE constraints: 'Pinkie' (step 1-2) -> 'Pinky' (step 54-55, 'ie' banned) -> 'pink pie' (step 3279-3280, 'ie' still banned 3,278 tokens later!)",
+        "Curly apostrophes ('’s', '’') and triple-asterisk markdown escape ('***')",
+        "Marathon '<verb>-ing <noun>' participial pair cascade (steps 290-515)",
+        "Cross-cultural surname avalanche (Russian -> Spanish -> CamelCase Spanish -> German -> English -> Korean -> Japanese, steps 2350-3225)",
+        "Ellipsis-triggered self-aware meta-English recovery (steps 3264-3325) after pure syllabic gibberish (3226-3263)",
+        "Spaceless lowercase concatenation ('booksdocumentaryfilmsseriescharacters...', steps 3326-3639) triggered by banning ' from' at step 3323"
+      ],
+      "reader_summary_layman": "Starts with a funny hallucination ('voiced by Tina Fey', 'Disney') and renames 'Pinkie' to 'Pinky' once 'ie' is banned, stays readable for nearly 290 tokens, then drifts through 3,000 tokens of verbs, objects, foods, math, and worldwide surnames until Japanese names finally dissolve into pure gibberish ('SokechiYoheka...PuuhuQuhuVuChuDuuu') at token 3,226. Astonishingly, at token 3,264 it suddenly wakes up, scolds itself ('wait no I need stop here - let us focus only pink pie description now please remove all these irrelevant details about math formulas phonetic spellouts nonsense sequences'), and immediately gets pulled into spaceless word-gluing ('booksdocumentaryfilmsseries...') when ' from' is blocked!",
+      "reader_summary_expert": "Provides our clearest deep-horizon phase-transition record (3,640 unique tokens): coherent prose (0-111) -> strained run-on syntax (112-289) -> participial/encyclopedic attractor walk (290-2349) -> multi-script surname avalanche reaching peak rank 107 (2350-3225) -> pure CV/VCV syllabic gibberish (3226-3263, ranks 22-90) -> ellipsis-triggered meta-linguistic self-correction (3264-3325, peak EOS prob 0.109) -> spaceless lowercase concatenation regime (3326-3639, gen_banned_mass=0.737)."
+    }
+  }
+}

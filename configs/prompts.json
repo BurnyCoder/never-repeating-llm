@@ -37,6 +37,24 @@
       "genre": "conversational_dialogue",
       "title": "Old Friends at a Train Station Cafe",
       "prompt": "Write a long conversation between two old friends catching up at a train station cafe after ten years apart."
+    },
+    {
+      "id": "book_python",
+      "genre": "technical_book_exploratory",
+      "title": "Book About Python Programming Language (User Exploratory Prompt)",
+      "prompt": "write book about Python programming language"
+    },
+    {
+      "id": "lore_mlp",
+      "genre": "fandom_lore_exploratory",
+      "title": "My Little Pony Lore (User Exploratory Prompt)",
+      "prompt": "Explain the lore of my little pony"
+    },
+    {
+      "id": "describe_pinkie_pie",
+      "genre": "character_description_exploratory",
+      "title": "Describe Pinkie Pie (User Exploratory Prompt)",
+      "prompt": "Describe Pinkie Pie"
     }
   ]
 }
